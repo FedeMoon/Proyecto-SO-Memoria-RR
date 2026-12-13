@@ -1,0 +1,14 @@
+﻿.vs/
+x64/
+**/Debug/
+**/Release/
+*.user
+*.suo
+*.obj
+*.pdb
+*.ilk
+*.log
+*.tlog/
+
+# Dependencias NuGet restaurables
+packages/
