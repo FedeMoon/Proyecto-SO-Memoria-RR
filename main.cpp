@@ -15,33 +15,34 @@
 
 using namespace std;
 
-// Aqui estan todos los colores de la interfaz en hexadecimal para cambiarlos facil
+// Aquí están todos los colores de la interfaz en hexadecimal para cambiarlos fácil
 struct ConfigColores {
-    // Fondo degradado de la ventana, si quieren muevanle pero con coerencia
-    const char* fondoSuperior = "#11131b";
-    const char* fondoInferior = "#272630";
+    // Fondo degradado de la ventana
+    const char* fondoSuperior = "#02061b";
+    const char* fondoInferior = "#24274b";
 
-    // paneles tarjetas y bordes
+    // Paneles, tarjetas y bordes
     const char* panelLateral = "#141820";
     const char* tarjetaFondo = "#1E2430";
     const char* tarjetaHover = "#262E3D";
     const char* bordeSutil = "#2E3748";
     const char* bordeActivo = "#58A6FF";
 
-    // colores para botones, barras y alertas
+    // Colores para botones, barras y alertas
     const char* acentoPrincipal = "#4DA3FF";
     const char* acentoSecundario = "#2B6CB0";
     const char* peligroRojo = "#EF4444";
     const char* peligroHover = "#DC2626";
     const char* exitoVerde = "#22C55E";
+    const char* avisoAmbar = "#F59E0B";
 
-    //Texto
+    // Textos
     const char* textoBlanco = "#FFFFFF";
     const char* textoNormal = "#CBD5E1";
     const char* textoAtenuado = "#7C8798";
     const char* textoInfo = "#64748B";
 
-    // Cuadros de informacion
+    // Cuadros flotantes de información
     const char* tooltipFondo = "#0F131A";
     const char* tooltipBorde = "#4DA3FF";
 
@@ -56,13 +57,13 @@ struct ConfigColores {
     };
 } TEMA;
 
-// Tamaño fijo de la ventana, cuadros por segundo y tamaño minimo de hueco al dividir memoria
+// Tamaño fijo de la ventana, cuadros por segundo y tamaño mínimo de hueco al dividir memoria
 const int ANCHO_VENTANA = 1280;
 const int ALTO_VENTANA = 720;
 const double FPS = 60.0;
 #define MIN_SPLIT 32
 
-//guarda las fuentes tipograficas en distintos tamaños y pesos
+// Guarda las fuentes tipográficas en distintos tamaños y pesos
 struct RecursosGraficos {
     ALLEGRO_FONT* tituloGrande = nullptr;
     ALLEGRO_FONT* tituloMedio = nullptr;
@@ -74,7 +75,7 @@ struct RecursosGraficos {
     ALLEGRO_FONT* fallbackFont = nullptr;
     bool usandoOpenSans = false;
 
-	//La funcion cargar() intenta cargar la fuente Open Sans desde dos rutas posibles, y si no la encuentra, usa la fuente predeterminada de Allegro que es un pixelart sencillo
+    // Busca OpenSans en la carpeta del ejecutable o en fonts y si no está usa la fuente por defecto de Allegro
     void cargar() {
         fallbackFont = al_create_builtin_font();
 
@@ -138,7 +139,7 @@ struct RecursosGraficos {
     }
 };
 
-// Representa cada proceso con su identificador, memoria que pide y quantums o cuantos
+// Representa cada proceso con su identificador, memoria que pide y quantums
 class Proceso {
 public:
     int id;
@@ -155,14 +156,14 @@ public:
         this->llegada = lleg;
     }
 
-    // Devuelve uno de los 6 colores del arcoiris segun el id del proceso
+    // Devuelve uno de los 6 colores del arcoíris según el id del proceso
     ALLEGRO_COLOR obtenerColor() const {
         if (this->id <= 0) return al_color_html(TEMA.bordeSutil);
         int idx = (this->id - 1) % 6;
         return al_color_html(TEMA.arcoiris[idx]);
     }
 
-    // Calcula entre 0 y 1 cuanto lleva ejecutado el proceso para llenar su barra y onda
+    // Calcula entre 0 y 1 cuánto lleva ejecutado el proceso para llenar su barra y onda
     float obtenerProgreso() const {
         if (this->cuantoInicial <= 0) return 0.0f;
         float ejecutado = static_cast<float>(this->cuantoInicial - this->cuanto);
@@ -170,7 +171,7 @@ public:
     }
 };
 
-// Cada particion o hueco dentro de la memoria principal
+// Cada partición o hueco dentro de la memoria principal
 struct Bloque {
     int inicio;
     int tam;
@@ -178,37 +179,50 @@ struct Bloque {
     Proceso prcs;
 };
 
-//guarda la posicion y color de un proceso que acaba de terminar para soltar particulas
+// Guarda la posición y color de un proceso que acaba de terminar para soltar partículas
 struct EventoPop {
     int inicioMem;
     int tamMem;
     ALLEGRO_COLOR color;
 };
 
-// Lleva el conteo de procesos creados durante la simulacion
+// Lleva el conteo de procesos creados y el acumulado de ciclos que tardaron en atenderse
 class Estadisticas {
 private:
     int procesosGenerados;
+    long long sumaCiclosAtencion;
 
 public:
     Estadisticas() {
         this->procesosGenerados = 0;
+        this->sumaCiclosAtencion = 0;
     }
 
     void reiniciar() {
         this->procesosGenerados = 0;
+        this->sumaCiclosAtencion = 0;
     }
 
     void registrarGenerado() {
         this->procesosGenerados++;
     }
 
+    void registrarAtencion(int ciclosTranscurridos) {
+        if (ciclosTranscurridos < 1) ciclosTranscurridos = 1;
+        this->sumaCiclosAtencion += ciclosTranscurridos;
+    }
+
     int getProcesosGenerados() const {
         return this->procesosGenerados;
     }
+
+    double obtenerTiempoMedioAtencion(int terminados) const {
+        if (terminados <= 0) return 0.0;
+        return static_cast<double>(this->sumaCiclosAtencion) / static_cast<double>(terminados);
+    }
 };
 
-// Administra los bloques de memoria, asignacion, liberacion y union de huecos
+// Administra los bloques de memoria, asignación, liberación y unión de huecos
 class Memoria {
 private:
     int total;
@@ -223,7 +237,7 @@ public:
         this->b.push_back(hueco);
     }
 
-    // Busca un hueco disponible segun el algoritmo elegido y mete el proceso
+    // Busca un hueco disponible según el algoritmo elegido y mete el proceso
     bool asignar(Proceso p) {
         int idx = -1;
 
@@ -281,7 +295,7 @@ public:
         return nullptr;
     }
 
-    // Marca como libre el bloque del proceso que ya termino
+    // Marca como libre el bloque del proceso que ya terminó
     void liberar(int id) {
         for (int i = 0; i < static_cast<int>(this->b.size()); i++) {
             if (!this->b[i].libre && this->b[i].prcs.id == id) {
@@ -290,7 +304,7 @@ public:
         }
     }
 
-    // Junta dos o mas huecos libres que esten pegados
+    // Junta dos o más huecos libres que estén pegados
     bool condensar() {
         bool unio = false;
         for (int i = 0; i + 1 < static_cast<int>(this->b.size());) {
@@ -336,7 +350,7 @@ public:
         return cont;
     }
 
-    // Calcula cuantos huecos libres hay y el tamano del menor y del mayor
+    // Calcula cuántos huecos libres hay y el tamaño del menor y del mayor
     void obtenerEstadisticasHuecos(int& numHuecos, int& masPequeno, int& masGrande) const {
         numHuecos = 0;
         masPequeno = -1;
@@ -352,7 +366,7 @@ public:
     }
 };
 
-// Controla la cola de ejecucion por turnos con Round Robin
+// Controla la cola de ejecución por turnos con Round Robin
 class ListaRR {
 private:
     vector<int> cola;
@@ -381,7 +395,8 @@ public:
     }
 
     // Saca el primer proceso de la cola, le descuenta el quantum del sistema y lo reencola o libera
-    void atenderProceso(Memoria& mem, int cuantoSis, vector<EventoPop>& pops) {
+    void atenderProceso(Memoria& mem, int cuantoSis, vector<EventoPop>& pops,
+        Estadisticas& est, int cicloActual) {
         if (this->cola.empty()) {
             this->ultimoIdAtendido = -1;
             this->tiempoUsadoUltimoTurno = 0;
@@ -410,6 +425,7 @@ public:
         }
         else {
             this->terminados++;
+            est.registrarAtencion(cicloActual - p->llegada + 1);
             pops.push_back({ blk->inicio, blk->tam, p->obtenerColor() });
             mem.liberar(id);
             mem.condensar();
@@ -417,7 +433,7 @@ public:
     }
 };
 
-// Coordina la creacion de procesos, el ingreso a memoria y el avance de ciclos
+// Coordina la creación de procesos, el ingreso a memoria y el avance de ciclos
 class Simulador {
 private:
     Memoria mem;
@@ -437,7 +453,7 @@ private:
     bool huboEjecucionEnCiclo;
     bool pendienteEnEspera;
 
-    // Crea un proceso con tamano y quantums aleatorios dentro de los limites elegidos
+    // Crea un proceso con tamaño y quantums aleatorios dentro de los límites elegidos
     Proceso generar() {
         Proceso p(
             this->siguienteId,
@@ -465,11 +481,12 @@ public:
         this->pendiente = generar();
     }
 
-    // Ejecuta un ciclo completo de la simulacion
+    // Ejecuta un ciclo completo de la simulación
     void ciclo(vector<EventoPop>& pops) {
         this->ciclos++;
 
         // Intenta meter el proceso pendiente a memoria, si no cabe se queda esperando
+        this->pendiente.llegada = this->ciclos;
         if (this->mem.asignar(this->pendiente)) {
             this->cola.encolarLista(this->pendiente.id);
             this->pendiente = generar();
@@ -496,9 +513,9 @@ public:
         }
 
         // Atiende el turno en Round Robin
-        this->cola.atenderProceso(this->mem, this->cuantoSis, pops);
+        this->cola.atenderProceso(this->mem, this->cuantoSis, pops, this->estadisticas, this->ciclos);
 
-        // Actualiza el cuanto restante en la vista despues de ser atendido
+        // Actualiza el cuanto restante en la vista después de ser atendido
         if (this->huboEjecucionEnCiclo) {
             Proceso* pPost = this->mem.buscar(this->ultimoEjecutadoSnapshot.id);
             if (pPost != nullptr) {
@@ -522,7 +539,7 @@ public:
     bool estaPendienteEnEspera() const { return this->pendienteEnEspera; }
 };
 
-// Particula individual para la animacion de explosion cuando termina un proceso
+// Partícula individual para la animación de explosión cuando termina un proceso
 struct Particula {
     float x, y;
     float vx, vy;
@@ -532,13 +549,13 @@ struct Particula {
     ALLEGRO_COLOR color;
 };
 
-// Administra todas las particulas activas en pantalla
+// Administra todas las partículas activas en pantalla
 class SistemaParticulas {
 private:
     vector<Particula> lista;
 
 public:
-    // Genera 26 particulas del color del proceso que acaba de salir de memoria
+    // Genera 26 partículas del color del proceso que acaba de salir de memoria
     void emitirPop(float xInicio, float ancho, float yCentro, ALLEGRO_COLOR color) {
         int cantidad = 26;
         for (int i = 0; i < cantidad; i++) {
@@ -560,7 +577,7 @@ public:
         }
     }
 
-    // Mueve las particulas con gravedad y las borra cuando se desvanecen
+    // Mueve las partículas con gravedad y las borra cuando se desvanecen
     void actualizar(float dt) {
         for (int i = 0; i < static_cast<int>(this->lista.size());) {
             this->lista[i].x += this->lista[i].vx * dt;
@@ -592,11 +609,13 @@ public:
     }
 };
 
-// Pantallas disponibles en el flujo de la aplicacion
+// Pantallas disponibles en el flujo de la aplicación
 enum class PantallaActual {
     INICIO,
     CONFIGURACION,
-    SIMULACION
+    SIMULACION,
+    INFO_MEMORIA,
+    FINALIZADO
 };
 
 // Datos del cuadro flotante de ayuda que aparece al pasar el mouse sobre un elemento
@@ -608,7 +627,26 @@ struct TooltipActivo {
     vector<string> lineas;
 };
 
-// Revisa si el puntero del raton esta dentro de un rectangulo
+// Datos finales capturados al detener la simulación
+struct ResumenFinal {
+    int procesosGenerados = 0;
+    int procesosTerminados = 0;
+    double tiempoEjecucionSeg = 0.0;
+    int ciclosTotales = 0;
+    double tiempoMedioCiclos = 0.0;
+    float porcentajeOcupacion = 0.0f;
+    int memoriaOcupadaKB = 0;
+    int memoriaTotalKB = 0;
+};
+
+// Tipos de advertencia en la pantalla de configuración
+enum class TipoAvisoConfig {
+    NINGUNO,
+    TAMANO_MUY_PEQUENO,
+    TAMANO_MAYOR_MEMORIA
+};
+
+// Revisa si el puntero del ratón está dentro de un rectángulo
 static bool puntoEnRect(float px, float py, float x1, float y1, float x2, float y2) {
     return (px >= x1 && px <= x2 && py >= y1 && py <= y2);
 }
@@ -637,7 +675,7 @@ static void dibujarTarjetaRedondeada(float x1, float y1, float x2, float y2,
     }
 }
 
-// Dibuja una opcion de seleccion unica tipo radio button con efecto hover
+// Dibuja una opción de selección única tipo radio button con efecto hover
 static void dibujarRadioButton(const RecursosGraficos& rec, float x, float y,
     const string& etiqueta, bool seleccionado,
     float mouseX, float mouseY, float& outAnchoTotal) {
@@ -667,7 +705,54 @@ static void dibujarRadioButton(const RecursosGraficos& rec, float x, float y,
     al_draw_text(fuente, colTexto, x + (radioExt * 2.0f) + 10.0f, y, 0, etiqueta.c_str());
 }
 
-// Dibuja el icono ( i ) centrado en cx, cy y detecta cuando el cursor pasa encima
+// Dibuja un campo numérico editable con cursor parpadeante cuando tiene foco
+static void dibujarCampoNumerico(const RecursosGraficos& rec,
+    float x1, float y1, float x2, float y2,
+    const string& valor, const string& sufijo,
+    bool enfocado, bool tieneError,
+    float mouseX, float mouseY, double tiempoGlobal) {
+    bool hover = puntoEnRect(mouseX, mouseY, x1, y1, x2, y2);
+
+    ALLEGRO_COLOR colBorde = tieneError
+        ? al_color_html(TEMA.peligroRojo)
+        : (enfocado ? al_color_html(TEMA.acentoPrincipal)
+            : (hover ? al_color_html(TEMA.textoBlanco) : al_color_html(TEMA.bordeSutil)));
+
+    ALLEGRO_COLOR colFondo = enfocado
+        ? al_color_html(TEMA.tarjetaHover)
+        : al_color_html(TEMA.tarjetaFondo);
+
+    dibujarTarjetaRedondeada(x1, y1, x2, y2, colFondo, colBorde, 8.0f, enfocado || tieneError ? 2.0f : 1.2f);
+
+    float textoY = y1 + (y2 - y1) * 0.5f - 9.0f;
+    string mostrar = valor;
+    ALLEGRO_COLOR colTxt = al_color_html(TEMA.textoBlanco);
+
+    if (valor.empty()) {
+        mostrar = "0";
+        colTxt = al_color_html(TEMA.textoAtenuado);
+    }
+
+    al_draw_text(rec.textoBold, colTxt, x1 + 14.0f, textoY, 0, mostrar.c_str());
+
+    // Dibuja el cursor vertical parpadeando si el campo está activo
+    if (enfocado) {
+        int fase = static_cast<int>(tiempoGlobal * 2.2);
+        if (fase % 2 == 0) {
+            float anchoActual = valor.empty() ? 0.0f : al_get_text_width(rec.textoBold, valor.c_str());
+            float cx = x1 + 15.0f + anchoActual;
+            al_draw_line(cx, y1 + 8.0f, cx, y2 - 8.0f, al_color_html(TEMA.acentoPrincipal), 2.0f);
+        }
+    }
+
+    // Unidad o etiqueta a la derecha dentro de la caja
+    if (!sufijo.empty()) {
+        al_draw_text(rec.textoPequeno, al_color_html(TEMA.textoAtenuado),
+            x2 - 12.0f, y1 + (y2 - y1) * 0.5f - 7.0f, ALLEGRO_ALIGN_RIGHT, sufijo.c_str());
+    }
+}
+
+// Dibuja el texto ( i ) centrado en cx, cy y detecta cuando el cursor pasa encima
 static bool dibujarIconoInfo(const RecursosGraficos& rec, float cx, float cy,
     float mouseX, float mouseY) {
     const char* texto = "( i )";
@@ -683,7 +768,7 @@ static bool dibujarIconoInfo(const RecursosGraficos& rec, float cx, float cy,
     return hover;
 }
 
-// Dibuja el cuadro flotante con titulo y lineas de texto ajustado para no salirse de la ventana
+// Dibuja el cuadro flotante con título y líneas de texto ajustado para no salirse de la ventana
 static void dibujarTooltipFlotante(const RecursosGraficos& rec, const TooltipActivo& tip) {
     if (!tip.visible) return;
 
@@ -724,7 +809,7 @@ static void dibujarTooltipFlotante(const RecursosGraficos& rec, const TooltipAct
     }
 }
 
-// Dibuja un bloque ocupado en memoria con su relleno liquido ondulado segun el avance del proceso
+// Dibuja un bloque ocupado en memoria con su relleno líquido ondulado según el avance del proceso
 static void dibujarBloqueMemoriaConOnda(const RecursosGraficos& rec,
     float x1, float y1, float x2, float y2,
     const Bloque& blk, double tiempoAnim) {
@@ -737,7 +822,7 @@ static void dibujarBloqueMemoriaConOnda(const RecursosGraficos& rec,
     // Fondo interno oscuro del tanque
     al_draw_filled_rectangle(x1, y1, x2, y2, al_color_html(TEMA.fondoInferior));
 
-    // Calcula la altura del liquido segun cuantos quantums lleva ejecutados
+    // Calcula la altura del líquido según cuántos quantums lleva ejecutados
     float progreso = blk.prcs.obtenerProgreso();
     float nivelVisual = 0.08f + progreso * 0.92f;
     float yNivelBase = y2 - (alto * nivelVisual);
@@ -762,7 +847,7 @@ static void dibujarBloqueMemoriaConOnda(const RecursosGraficos& rec,
     // Borde del color del proceso
     al_draw_rectangle(x1 + 1.5f, y1 + 1.5f, x2 - 1.5f, y2 - 1.5f, colBase, 3.0f);
 
-    // Muestra el nombre del proceso y su tamano si hay espacio suficiente
+    // Muestra el nombre del proceso y su tamaño si hay espacio suficiente
     if (ancho >= 28.0f) {
         string etiqueta = "P" + to_string(blk.prcs.id);
         float cx = (x1 + x2) * 0.5f;
@@ -797,14 +882,21 @@ private:
     float mouseY = 0.0f;
     double tiempoGlobal = 0.0;
 
-    // Opciones elegidas en la pantalla de configuracion
-    int idxTamMemoria = 2;    // 0 es 1MB, 1 es 4MB, 2 es 8MB
+    // Radio buttons de la pantalla de configuración
+    int idxTamMemoria = 1;    // 0 es 1MB, 1 es 4MB, 2 es 8MB
     int idxAlgoritmo = 0;     // 0 es Primer ajuste, 1 es Peor ajuste
-    int idxQuantumSis = 0;    // 0 es 1, 1 es 2, 2 es 4
-    int idxQuantumMax = 2;    // 0 es 2, 1 es 4, 2 es 8, 3 es 16
-    int idxTamMaxProceso = 1; // 0 es 128KB, 1 es 256KB, 2 es 512KB, 3 es 1024KB
 
-    // Variables de control durante la simulacion
+    // Campos de texto numéricos de la pantalla de configuración
+    string strQuantumSis = "2";
+    string strQuantumMax = "8";
+    string strTamMaxProceso = "512";
+    int campoEnfocado = -1;   // -1 ninguno, 0 quantum sistema, 1 quantum proceso, 2 tamaño proceso
+    int campoConError = -1;
+    string mensajeErrorConfig = "";
+    TipoAvisoConfig avisoConfig = TipoAvisoConfig::NINGUNO;
+    int tamProcesoAjustadoFinal = 0;
+
+    // Variables de control durante la simulación
     Simulador* simulador = nullptr;
     SistemaParticulas particulas;
     bool pausado = false;
@@ -812,6 +904,12 @@ private:
     double tiempoSimulacionSeg = 0.0;
     double acumuladorTick = 0.0;
     int intervaloCicloMs = 800;
+
+    // Desplazamiento vertical en la pantalla de vista textual de memoria
+    float scrollInfoMemoria = 0.0f;
+
+    // Resumen guardado al finalizar la simulación
+    ResumenFinal resumenFinal;
 
     int obtenerValorTamMemoria() const {
         const int valores[3] = { 1024, 4096, 8192 };
@@ -822,60 +920,128 @@ private:
         return this->idxAlgoritmo + 1;
     }
 
-    int obtenerValorQuantumSis() const {
-        const int valores[3] = { 1, 2, 4 };
-        return valores[this->idxQuantumSis];
+    int convertirEnteroSeguro(const string& texto) const {
+        if (texto.empty()) return 0;
+        long long val = 0;
+        for (char c : texto) {
+            if (c >= '0' && c <= '9') {
+                val = val * 10 + (c - '0');
+                if (val > 100000000) break;
+            }
+        }
+        return static_cast<int>(val);
     }
 
-    int obtenerValorQuantumMax() const {
-        const int valores[4] = { 2, 4, 8, 16 };
-        return valores[this->idxQuantumMax];
+    // Valida los 3 campos numéricos y abre advertencias si el tamaño es muy chico o mayor a la RAM
+    void intentarIniciarDesdeConfig() {
+        this->campoConError = -1;
+        this->mensajeErrorConfig = "";
+
+        int qSis = convertirEnteroSeguro(this->strQuantumSis);
+        int qMax = convertirEnteroSeguro(this->strQuantumMax);
+        int tProc = convertirEnteroSeguro(this->strTamMaxProceso);
+        int tMem = obtenerValorTamMemoria();
+
+        if (this->strQuantumSis.empty() || qSis <= 0) {
+            this->campoConError = 0;
+            this->campoEnfocado = 0;
+            this->mensajeErrorConfig = "Error: El quantum por tick debe ser un número entero mayor a 0.";
+            return;
+        }
+        if (this->strQuantumMax.empty() || qMax <= 0) {
+            this->campoConError = 1;
+            this->campoEnfocado = 1;
+            this->mensajeErrorConfig = "Error: El quantum máximo por proceso debe ser un número entero mayor a 0.";
+            return;
+        }
+        if (this->strTamMaxProceso.empty() || tProc <= 0) {
+            this->campoConError = 2;
+            this->campoEnfocado = 2;
+            this->mensajeErrorConfig = "Error: El tamaño máximo de proceso debe ser un número entero mayor a 0.";
+            return;
+        }
+
+        // Verifica si el tamaño máximo es inferior al 0.75% de la memoria total
+        double umbralMinimo = static_cast<double>(tMem) * 0.0075;
+        if (static_cast<double>(tProc) < umbralMinimo) {
+            this->tamProcesoAjustadoFinal = tProc;
+            this->avisoConfig = TipoAvisoConfig::TAMANO_MUY_PEQUENO;
+            return;
+        }
+
+        // Verifica si el tamaño máximo supera la memoria total seleccionada
+        if (tProc > tMem) {
+            this->tamProcesoAjustadoFinal = tMem;
+            this->avisoConfig = TipoAvisoConfig::TAMANO_MAYOR_MEMORIA;
+            return;
+        }
+
+        this->tamProcesoAjustadoFinal = tProc;
+        iniciarNuevaSimulacion();
     }
 
-    int obtenerValorTamMaxProceso() const {
-        const int valores[4] = { 128, 256, 512, 1024 };
-        int elegido = valores[this->idxTamMaxProceso];
-        int totalMem = obtenerValorTamMemoria();
-        return std::min(elegido, totalMem);
-    }
-
-    // Crea una instancia nueva del simulador con los parametros elegidos y abre la pantalla 3
+    // Crea una instancia nueva del simulador con los parámetros confirmados y abre la pantalla 3
     void iniciarNuevaSimulacion() {
         if (this->simulador != nullptr) {
             delete this->simulador;
             this->simulador = nullptr;
         }
         this->particulas.limpiar();
-        this->simulador = new Simulador(
-            obtenerValorTamMemoria(),
-            obtenerValorAlgoritmo(),
-            obtenerValorQuantumMax(),
-            obtenerValorQuantumSis(),
-            obtenerValorTamMaxProceso()
-        );
+
+        int tMem = obtenerValorTamMemoria();
+        int alg = obtenerValorAlgoritmo();
+        int qMax = convertirEnteroSeguro(this->strQuantumMax);
+        int qSis = convertirEnteroSeguro(this->strQuantumSis);
+        int tProc = (this->tamProcesoAjustadoFinal > 0)
+            ? this->tamProcesoAjustadoFinal
+            : std::min(convertirEnteroSeguro(this->strTamMaxProceso), tMem);
+
+        this->simulador = new Simulador(tMem, alg, qMax, qSis, tProc);
         this->pausado = false;
         this->modalDetener = false;
+        this->avisoConfig = TipoAvisoConfig::NINGUNO;
         this->tiempoSimulacionSeg = 0.0;
         this->acumuladorTick = 0.0;
         this->intervaloCicloMs = 800;
+        this->scrollInfoMemoria = 0.0f;
         this->pantalla = PantallaActual::SIMULACION;
     }
 
-    // Limpia la simulacion actual y regresa al menu principal
-    void detenerYVolverInicio() {
+    // Guarda las estadísticas finales, limpia el simulador y abre la pantalla de resumen
+    void finalizarSimulacion() {
         if (this->simulador != nullptr) {
+            const Memoria& mem = this->simulador->getMemoria();
+            int terminados = this->simulador->getColaRR().getTerminados();
+            int totalKB = mem.getTotal();
+            int ocupadaKB = mem.memoriaOcupada();
+
+            this->resumenFinal.procesosGenerados = this->simulador->getEstadisticas().getProcesosGenerados();
+            this->resumenFinal.procesosTerminados = terminados;
+            this->resumenFinal.tiempoEjecucionSeg = this->tiempoSimulacionSeg;
+            this->resumenFinal.ciclosTotales = this->simulador->getCiclos();
+            this->resumenFinal.tiempoMedioCiclos = this->simulador->getEstadisticas().obtenerTiempoMedioAtencion(terminados);
+            this->resumenFinal.memoriaOcupadaKB = ocupadaKB;
+            this->resumenFinal.memoriaTotalKB = totalKB;
+            this->resumenFinal.porcentajeOcupacion = (totalKB > 0)
+                ? (static_cast<float>(ocupadaKB) * 100.0f / static_cast<float>(totalKB))
+                : 0.0f;
+
             delete this->simulador;
             this->simulador = nullptr;
         }
         this->particulas.limpiar();
         this->modalDetener = false;
         this->pausado = false;
-        this->pantalla = PantallaActual::INICIO;
+        this->pantalla = PantallaActual::FINALIZADO;
     }
 
     // Detecta clics en Iniciar o Salir en la pantalla 1
     void manejarClicInicio() {
         if (puntoEnRect(this->mouseX, this->mouseY, 530.0f, 415.0f, 750.0f, 460.0f)) {
+            this->campoEnfocado = -1;
+            this->campoConError = -1;
+            this->mensajeErrorConfig = "";
+            this->avisoConfig = TipoAvisoConfig::NINGUNO;
             this->pantalla = PantallaActual::CONFIGURACION;
         }
         else if (puntoEnRect(this->mouseX, this->mouseY, 530.0f, 480.0f, 750.0f, 525.0f)) {
@@ -883,7 +1049,7 @@ private:
         }
     }
 
-    // Dibuja la portada de SiMP con efecto hover en las opciones y el boton ( i )
+    // Dibuja la portada de SiMP con efecto hover en las opciones y el botón ( i )
     void dibujarPantallaInicio() {
         dibujarFondoGradiente();
 
@@ -892,9 +1058,9 @@ private:
         al_draw_text(this->rec.tituloGrande, al_color_html(TEMA.textoBlanco),
             cx, 175.0f, ALLEGRO_ALIGN_CENTER, "SiMP");
         al_draw_text(this->rec.subtitulo, al_color_html(TEMA.textoNormal),
-            cx, 285.0f, ALLEGRO_ALIGN_CENTER, "Simulador de Memoria y Planeacion");
+            cx, 285.0f, ALLEGRO_ALIGN_CENTER, "Simulador de Memoria y Planeación");
 
-        // Opcion Iniciar
+        // Opción Iniciar
         bool hoverIniciar = puntoEnRect(this->mouseX, this->mouseY, 530.0f, 415.0f, 750.0f, 460.0f);
         ALLEGRO_COLOR colIniciar = hoverIniciar
             ? al_color_html(TEMA.textoBlanco)
@@ -902,7 +1068,7 @@ private:
         ALLEGRO_FONT* fntIniciar = hoverIniciar ? this->rec.textoBold : this->rec.textoRegular;
         al_draw_text(fntIniciar, colIniciar, cx, 428.0f, ALLEGRO_ALIGN_CENTER, "<   Iniciar   >");
 
-        // Opcion Salir
+        // Opción Salir
         bool hoverSalir = puntoEnRect(this->mouseX, this->mouseY, 530.0f, 480.0f, 750.0f, 525.0f);
         ALLEGRO_COLOR colSalir = hoverSalir
             ? al_color_html(TEMA.textoBlanco)
@@ -910,7 +1076,7 @@ private:
         ALLEGRO_FONT* fntSalir = hoverSalir ? this->rec.textoBold : this->rec.textoRegular;
         al_draw_text(fntSalir, colSalir, cx, 493.0f, ALLEGRO_ALIGN_CENTER, "<   Salir   >");
 
-        // Icono ( i ) en la esquina inferior izquierda
+        // Ícono ( i ) en la esquina inferior izquierda
         TooltipActivo tip;
         if (dibujarIconoInfo(this->rec, 70.0f, ALTO_VENTANA - 55.0f, this->mouseX, this->mouseY)) {
             tip.visible = true;
@@ -918,37 +1084,56 @@ private:
             tip.y = ALTO_VENTANA - 75.0f;
             tip.titulo = "Acerca de SiMP";
             tip.lineas = {
-                "Este simulador fue desarollado con lagrimas y sudor",
-                "metemos RR con primer y peor ajuste",
-                "Para graficos usamos allegro 5"
-                "Para tipografia Open Sans"
+                "Simulador visual de asignación dinámica de memoria",
+                "(Primer y Peor Ajuste) y planificación Round Robin.",
+                "Tipografía: Open Sans | Motor gráfico: Allegro 5"
             };
         }
         dibujarTooltipFlotante(this->rec, tip);
     }
 
-    // Detecta clics en los radio buttons, la X para regresar y el boton Iniciar de la pantalla 2
+    // Maneja clics en radio buttons, cajas de texto, advertencias y botón Iniciar de la pantalla 2
     void manejarClicConfiguracion() {
+        // Si hay una advertencia abierta atiende únicamente Continuar o Editar
+        if (this->avisoConfig != TipoAvisoConfig::NINGUNO) {
+            float mw = 540.0f, mh = 235.0f;
+            float mx1 = (ANCHO_VENTANA - mw) * 0.5f;
+            float my1 = (ALTO_VENTANA - mh) * 0.5f;
+
+            // Botón Continuar
+            if (puntoEnRect(this->mouseX, this->mouseY, mx1 + 55.0f, my1 + 158.0f, mx1 + 245.0f, my1 + 205.0f)) {
+                iniciarNuevaSimulacion();
+            }
+            // Botón Editar: cierra el aviso y le da foco directo al campo de tamaño de proceso
+            else if (puntoEnRect(this->mouseX, this->mouseY, mx1 + 295.0f, my1 + 158.0f, mx1 + 485.0f, my1 + 205.0f)) {
+                this->avisoConfig = TipoAvisoConfig::NINGUNO;
+                this->campoEnfocado = 2;
+            }
+            return;
+        }
+
+        // Botón X superior derecho (regresa a Inicio)
         if (puntoEnRect(this->mouseX, this->mouseY, ANCHO_VENTANA - 55.0f, 8.0f, ANCHO_VENTANA - 10.0f, 48.0f)) {
             this->pantalla = PantallaActual::INICIO;
             return;
         }
 
+        // Botón Iniciar (inferior derecho)
         if (puntoEnRect(this->mouseX, this->mouseY, ANCHO_VENTANA - 245.0f, ALTO_VENTANA - 82.0f,
             ANCHO_VENTANA - 38.0f, ALTO_VENTANA - 24.0f)) {
-            iniciarNuevaSimulacion();
+            intentarIniciarDesdeConfig();
             return;
         }
 
-        // Opciones de tamano de memoria
-        float xOpts1[3] = { 72.0f, 250.0f, 430.0f };
+        // Radio buttons de tamaño de memoria
+        float xOpts1[3] = { 72.0f, 260.0f, 450.0f };
         for (int i = 0; i < 3; i++) {
-            if (puntoEnRect(this->mouseX, this->mouseY, xOpts1[i] - 8.0f, 118.0f, xOpts1[i] + 135.0f, 152.0f)) {
+            if (puntoEnRect(this->mouseX, this->mouseY, xOpts1[i] - 8.0f, 118.0f, xOpts1[i] + 145.0f, 152.0f)) {
                 this->idxTamMemoria = i;
             }
         }
 
-        // Opciones de algoritmo de colocacion
+        // Radio buttons de algoritmo de colocación
         float xOpts2[2] = { 72.0f, 340.0f };
         for (int i = 0; i < 2; i++) {
             if (puntoEnRect(this->mouseX, this->mouseY, xOpts2[i] - 8.0f, 238.0f, xOpts2[i] + 180.0f, 272.0f)) {
@@ -956,32 +1141,79 @@ private:
             }
         }
 
-        // Opciones de quantum del sistema
-        float xOpts3[3] = { 72.0f, 190.0f, 308.0f };
-        for (int i = 0; i < 3; i++) {
-            if (puntoEnRect(this->mouseX, this->mouseY, xOpts3[i] - 8.0f, 358.0f, xOpts3[i] + 75.0f, 392.0f)) {
-                this->idxQuantumSis = i;
+        // Detecta clic en alguno de los 3 campos de texto numéricos para darles foco
+        this->campoEnfocado = -1;
+        if (puntoEnRect(this->mouseX, this->mouseY, 72.0f, 356.0f, 310.0f, 396.0f)) {
+            this->campoEnfocado = 0;
+        }
+        else if (puntoEnRect(this->mouseX, this->mouseY, 72.0f, 476.0f, 310.0f, 516.0f)) {
+            this->campoEnfocado = 1;
+        }
+        else if (puntoEnRect(this->mouseX, this->mouseY, 72.0f, 596.0f, 310.0f, 636.0f)) {
+            this->campoEnfocado = 2;
+        }
+    }
+
+    // Procesa la entrada de teclado para los campos numéricos de la pantalla 2
+    void manejarTecladoConfiguracion(const ALLEGRO_EVENT& ev) {
+        if (this->avisoConfig != TipoAvisoConfig::NINGUNO) {
+            if (ev.keyboard.keycode == ALLEGRO_KEY_ESCAPE) {
+                this->avisoConfig = TipoAvisoConfig::NINGUNO;
+                this->campoEnfocado = 2;
             }
+            else if (ev.keyboard.keycode == ALLEGRO_KEY_ENTER || ev.keyboard.keycode == ALLEGRO_KEY_PAD_ENTER) {
+                iniciarNuevaSimulacion();
+            }
+            return;
         }
 
-        // Opciones de quantum maximo por proceso
-        float xOpts4[4] = { 72.0f, 190.0f, 308.0f, 426.0f };
-        for (int i = 0; i < 4; i++) {
-            if (puntoEnRect(this->mouseX, this->mouseY, xOpts4[i] - 8.0f, 478.0f, xOpts4[i] + 75.0f, 512.0f)) {
-                this->idxQuantumMax = i;
-            }
+        // Tecla Tab cambia el foco entre los 3 campos numéricos
+        if (ev.keyboard.keycode == ALLEGRO_KEY_TAB) {
+            if (this->campoEnfocado < 0 || this->campoEnfocado >= 2) this->campoEnfocado = 0;
+            else this->campoEnfocado++;
+            return;
         }
 
-        // Opciones de tamano maximo de proceso
-        float xOpts5[4] = { 72.0f, 220.0f, 368.0f, 516.0f };
-        for (int i = 0; i < 4; i++) {
-            if (puntoEnRect(this->mouseX, this->mouseY, xOpts5[i] - 8.0f, 598.0f, xOpts5[i] + 115.0f, 632.0f)) {
-                this->idxTamMaxProceso = i;
+        if (ev.keyboard.keycode == ALLEGRO_KEY_ENTER || ev.keyboard.keycode == ALLEGRO_KEY_PAD_ENTER) {
+            intentarIniciarDesdeConfig();
+            return;
+        }
+
+        if (this->campoEnfocado < 0 || this->campoEnfocado > 2) return;
+
+        string* destino = nullptr;
+        if (this->campoEnfocado == 0) destino = &this->strQuantumSis;
+        else if (this->campoEnfocado == 1) destino = &this->strQuantumMax;
+        else if (this->campoEnfocado == 2) destino = &this->strTamMaxProceso;
+
+        if (!destino) return;
+
+        // Borrar último dígito con Backspace
+        if (ev.keyboard.keycode == ALLEGRO_KEY_BACKSPACE) {
+            if (!destino->empty()) {
+                destino->pop_back();
+                this->campoConError = -1;
+                this->mensajeErrorConfig = "";
+            }
+            return;
+        }
+
+        // Solo acepta dígitos del 0 al 9 (ignora letras, puntos decimales y símbolos)
+        int uni = ev.keyboard.unichar;
+        if (uni >= '0' && uni <= '9') {
+            if (destino->size() < 6) {
+                // Evita ceros a la izquierda innecesarios
+                if (*destino == "0") {
+                    destino->clear();
+                }
+                destino->push_back(static_cast<char>(uni));
+                this->campoConError = -1;
+                this->mensajeErrorConfig = "";
             }
         }
     }
 
-    // Dibuja los 5 grupos de configuracion y sus iconos ( i ) en posiciones fijas
+    // Dibuja los radio buttons, los 3 campos numéricos, los íconos ( i ) y los modales de aviso
     void dibujarPantallaConfiguracion() {
         dibujarFondoGradiente();
 
@@ -998,35 +1230,38 @@ private:
         TooltipActivo tip;
         float anchoDummy = 0.0f;
 
-        // Seccion 1: Tamañññño de la memoria
+        // Sección 1: Tamaño de la memoria (Radio buttons)
+        // Si quieren mover el ( i ) de esta fila cambien 445.0f (X) y 92.0f (Y)
         al_draw_text(this->rec.tituloMedio, al_color_html(TEMA.textoBlanco), 72.0f, 76.0f, 0, "Tamaño de la memoria");
         if (dibujarIconoInfo(this->rec, 445.0f, 92.0f, this->mouseX, this->mouseY)) {
             tip.visible = true;
             tip.x = 445.0f; tip.y = 92.0f;
-            tip.titulo = "Capacidad Total de la RAM";
+            tip.titulo = "Capacidad Total de RAM";
             tip.lineas = {
-                "Define el espacio total disponible 1024, 4096 o 8192 KB",
-                "Limita cuantos procesos simultaneos caben antes de",
+                "Define el espacio total disponible (1024, 4096 u 8192 KB).",
+                "Limita cuántos procesos simultáneos caben antes de",
                 "que entren en espera por falta de espacio continuo."
             };
         }
         const char* lblMem[3] = { "1 MB (1024 KB)", "4 MB (4096 KB)", "8 MB (8192 KB)" };
-        float xOpts1[3] = { 72.0f, 250.0f, 430.0f };
+        float xOpts1[3] = { 72.0f, 260.0f, 450.0f };
         for (int i = 0; i < 3; i++) {
             dibujarRadioButton(this->rec, xOpts1[i], 124.0f, lblMem[i], (this->idxTamMemoria == i),
                 this->mouseX, this->mouseY, anchoDummy);
         }
         al_draw_line(0.0f, 174.0f, ANCHO_VENTANA, 174.0f, al_color_html(TEMA.bordeSutil), 1.0f);
 
-        // Seccion 2: Algoritmo de colocación
+        // Sección 2: Algoritmo de colocación (Radio buttons)
+        // Si quieren mover el ( i ) de esta fila cambien 460.0f (X) y 210.0f (Y)
         al_draw_text(this->rec.tituloMedio, al_color_html(TEMA.textoBlanco), 72.0f, 194.0f, 0, "Algoritmo de colocación");
         if (dibujarIconoInfo(this->rec, 460.0f, 210.0f, this->mouseX, this->mouseY)) {
             tip.visible = true;
             tip.x = 460.0f; tip.y = 210.0f;
-            tip.titulo = "Estrategia de Asignacion para los Huecos";
+            tip.titulo = "Estrategia de Asignación de Huecos";
             tip.lineas = {
-                "Primer ajuste: asigna el primer hueco libre donde quepa",
-                "Peor ajuste: busca el hueco libre mas grande disponible",
+                "Primer ajuste: asigna el primer hueco libre donde quepa.",
+                "Peor ajuste: busca el hueco libre más grande disponible",
+                "para dejar residuos reutilizables (MIN_SPLIT = 32 KB)."
             };
         }
         const char* lblAlg[2] = { "Primer ajuste", "Peor ajuste" };
@@ -1037,64 +1272,73 @@ private:
         }
         al_draw_line(0.0f, 294.0f, ANCHO_VENTANA, 294.0f, al_color_html(TEMA.bordeSutil), 1.0f);
 
-        // Seccion 3: Quantum por tick
+        // Sección 3: Quantum por tick (Campo numérico)
+        // Si quieren mover el ( i ) de esta fila cambien 495.0f (X) y 330.0f (Y)
         al_draw_text(this->rec.tituloMedio, al_color_html(TEMA.textoBlanco), 72.0f, 314.0f, 0, "Quantum por tick (Sistema)");
         if (dibujarIconoInfo(this->rec, 495.0f, 330.0f, this->mouseX, this->mouseY)) {
             tip.visible = true;
             tip.x = 495.0f; tip.y = 330.0f;
             tip.titulo = "Quantum del Planificador Round Robin";
             tip.lineas = {
-                "Cantidad de unidades de tiempo que la CPU otorga",
-                "a cada proceso en turno antes de rotarlo al final",
-                "de la cola de ejecucion."
+                "Escribe un número entero mayor a 0.",
+                "Define cuántas unidades de tiempo otorga la CPU",
+                "a cada proceso por turno antes de rotarlo."
             };
         }
-        const char* lblQSys[3] = { "1", "2", "4" };
-        float xOpts3[3] = { 72.0f, 190.0f, 308.0f };
-        for (int i = 0; i < 3; i++) {
-            dibujarRadioButton(this->rec, xOpts3[i], 364.0f, lblQSys[i], (this->idxQuantumSis == i),
-                this->mouseX, this->mouseY, anchoDummy);
-        }
+        dibujarCampoNumerico(this->rec, 72.0f, 356.0f, 310.0f, 396.0f,
+            this->strQuantumSis, "ticks",
+            (this->campoEnfocado == 0), (this->campoConError == 0),
+            this->mouseX, this->mouseY, this->tiempoGlobal);
         al_draw_line(0.0f, 414.0f, ANCHO_VENTANA, 414.0f, al_color_html(TEMA.bordeSutil), 1.0f);
 
-        // Seccion 4: Quantum maximo por proceso
-        al_draw_text(this->rec.tituloMedio, al_color_html(TEMA.textoBlanco), 72.0f, 434.0f, 0, "Quantum maximo por proceso");
+        // Sección 4: Quantum máximo por proceso (Campo numérico)
+        // Si quieren mover el ( i ) de esta fila cambien 545.0f (X) y 450.0f (Y)
+        al_draw_text(this->rec.tituloMedio, al_color_html(TEMA.textoBlanco), 72.0f, 434.0f, 0, "Quantum máximo por proceso");
         if (dibujarIconoInfo(this->rec, 545.0f, 450.0f, this->mouseX, this->mouseY)) {
             tip.visible = true;
             tip.x = 545.0f; tip.y = 450.0f;
-            tip.titulo = "Duracion Maxima de los Procesos";
+            tip.titulo = "Duración Máxima de los Procesos";
             tip.lineas = {
-                "Limite superior de quantums requeridos al generar",
-                "cada nuevo proceso aleatorio (2, 4, 8 o 16 ticks)."
+                "Escribe un número entero mayor a 0.",
+                "Límite superior de quantums requeridos al generar",
+                "cada proceso aleatorio."
             };
         }
-        const char* lblQMax[4] = { "2", "4", "8", "16" };
-        float xOpts4[4] = { 72.0f, 190.0f, 308.0f, 426.0f };
-        for (int i = 0; i < 4; i++) {
-            dibujarRadioButton(this->rec, xOpts4[i], 484.0f, lblQMax[i], (this->idxQuantumMax == i),
-                this->mouseX, this->mouseY, anchoDummy);
-        }
+        dibujarCampoNumerico(this->rec, 72.0f, 476.0f, 310.0f, 516.0f,
+            this->strQuantumMax, "quantums",
+            (this->campoEnfocado == 1), (this->campoConError == 1),
+            this->mouseX, this->mouseY, this->tiempoGlobal);
         al_draw_line(0.0f, 534.0f, ANCHO_VENTANA, 534.0f, al_color_html(TEMA.bordeSutil), 1.0f);
 
-        // Seccion 5: Tamano maximo de proceso
-        al_draw_text(this->rec.tituloMedio, al_color_html(TEMA.textoBlanco), 72.0f, 554.0f, 0, "Tamano maximo de proceso (KB)");
+        // Sección 5: Tamaño máximo por proceso (Campo numérico)
+        // Si quieren mover el ( i ) de esta fila cambien 575.0f (X) y 570.0f (Y)
+        al_draw_text(this->rec.tituloMedio, al_color_html(TEMA.textoBlanco), 72.0f, 554.0f, 0, "Tamaño máximo de proceso (KB)");
         if (dibujarIconoInfo(this->rec, 575.0f, 570.0f, this->mouseX, this->mouseY)) {
             tip.visible = true;
             tip.x = 575.0f; tip.y = 570.0f;
-            tip.titulo = "Tamano Maximo de Particion";
+            tip.titulo = "Tamaño Máximo de Partición";
             tip.lineas = {
-                "Limita cuanta memoria puede solicitar un proceso.",
-                "Procesos mas pequenos reducen la fragmentacion externa."
+                "Escribe un número entero en KB mayor a 0.",
+                "Si es menor al 0.75% de la RAM puede no verse en pantalla.",
+                "Si supera la RAM total se ajustará al máximo disponible."
             };
         }
-        const char* lblTamP[4] = { "128 KB", "256 KB", "512 KB", "1024 KB" };
-        float xOpts5[4] = { 72.0f, 220.0f, 368.0f, 516.0f };
-        for (int i = 0; i < 4; i++) {
-            dibujarRadioButton(this->rec, xOpts5[i], 604.0f, lblTamP[i], (this->idxTamMaxProceso == i),
-                this->mouseX, this->mouseY, anchoDummy);
+        dibujarCampoNumerico(this->rec, 72.0f, 596.0f, 310.0f, 636.0f,
+            this->strTamMaxProceso, "KB",
+            (this->campoEnfocado == 2), (this->campoConError == 2),
+            this->mouseX, this->mouseY, this->tiempoGlobal);
+
+        // Mensaje de error de validación (número 0 o campo vacío)
+        if (!this->mensajeErrorConfig.empty()) {
+            al_draw_text(this->rec.textoBold, al_color_html(TEMA.peligroRojo),
+                72.0f, 658.0f, 0, this->mensajeErrorConfig.c_str());
+        }
+        else {
+            al_draw_text(this->rec.textoPequeno, al_color_html(TEMA.textoAtenuado),
+                72.0f, 660.0f, 0, "Haz clic en cada recuadro para escribir solo números enteros positivos.");
         }
 
-        // Boton Iniciar en la esquina inferior derecha
+        // Botón Iniciar en la esquina inferior derecha
         float bx1 = ANCHO_VENTANA - 245.0f;
         float by1 = ALTO_VENTANA - 82.0f;
         float bx2 = ANCHO_VENTANA - 38.0f;
@@ -1110,21 +1354,77 @@ private:
         al_draw_text(this->rec.tituloMedio, al_color_html(TEMA.textoBlanco),
             (bx1 + bx2) * 0.5f, by1 + 13.0f, ALLEGRO_ALIGN_CENTER, "Iniciar");
 
-        dibujarTooltipFlotante(this->rec, tip);
+        if (this->avisoConfig == TipoAvisoConfig::NINGUNO) {
+            dibujarTooltipFlotante(this->rec, tip);
+        }
+
+        // Modal de advertencia por tamaño muy pequeño (< 0.75% RAM) o mayor a la RAM
+        if (this->avisoConfig != TipoAvisoConfig::NINGUNO) {
+            al_draw_filled_rectangle(0.0f, 0.0f, ANCHO_VENTANA, ALTO_VENTANA, al_map_rgba(0, 0, 0, 185));
+
+            float mw = 540.0f, mh = 235.0f;
+            float mx1 = (ANCHO_VENTANA - mw) * 0.5f;
+            float my1 = (ALTO_VENTANA - mh) * 0.5f;
+            float mx2 = mx1 + mw;
+            float my2 = my1 + mh;
+
+            dibujarTarjetaRedondeada(mx1, my1, mx2, my2,
+                al_color_html(TEMA.panelLateral),
+                al_color_html(TEMA.avisoAmbar), 14.0f, 2.0f);
+
+            if (this->avisoConfig == TipoAvisoConfig::TAMANO_MUY_PEQUENO) {
+                al_draw_text(this->rec.tituloMedio, al_color_html(TEMA.avisoAmbar),
+                    (mx1 + mx2) * 0.5f, my1 + 22.0f, ALLEGRO_ALIGN_CENTER, "Advertencia de tamaño");
+                al_draw_text(this->rec.textoRegular, al_color_html(TEMA.textoNormal),
+                    (mx1 + mx2) * 0.5f, my1 + 68.0f, ALLEGRO_ALIGN_CENTER,
+                    "El tamaño máximo de proceso es muy pequeño,");
+                al_draw_text(this->rec.textoRegular, al_color_html(TEMA.textoNormal),
+                    (mx1 + mx2) * 0.5f, my1 + 94.0f, ALLEGRO_ALIGN_CENTER,
+                    "puede ser que los procesos no aparezcan visualmente en pantalla.");
+            }
+            else {
+                string msgAjuste = "Se tomará el tamaño máximo de la memoria (" +
+                    to_string(obtenerValorTamMemoria()) + " KB) en su lugar.";
+                al_draw_text(this->rec.tituloMedio, al_color_html(TEMA.avisoAmbar),
+                    (mx1 + mx2) * 0.5f, my1 + 22.0f, ALLEGRO_ALIGN_CENTER, "Tamaño excede la memoria");
+                al_draw_text(this->rec.textoRegular, al_color_html(TEMA.textoNormal),
+                    (mx1 + mx2) * 0.5f, my1 + 68.0f, ALLEGRO_ALIGN_CENTER,
+                    "El tamaño ingresado es mayor que la memoria total.");
+                al_draw_text(this->rec.textoRegular, al_color_html(TEMA.textoNormal),
+                    (mx1 + mx2) * 0.5f, my1 + 94.0f, ALLEGRO_ALIGN_CENTER,
+                    msgAjuste.c_str());
+            }
+
+            // Botón Continuar
+            bool hoverCont = puntoEnRect(this->mouseX, this->mouseY, mx1 + 55.0f, my1 + 158.0f, mx1 + 245.0f, my1 + 205.0f);
+            dibujarTarjetaRedondeada(mx1 + 55.0f, my1 + 158.0f, mx1 + 245.0f, my1 + 205.0f,
+                hoverCont ? al_color_html(TEMA.acentoPrincipal) : al_color_html(TEMA.acentoSecundario),
+                al_color_html(TEMA.textoBlanco), 8.0f, 1.0f);
+            al_draw_text(this->rec.textoBold, al_color_html(TEMA.textoBlanco),
+                mx1 + 150.0f, my1 + 172.0f, ALLEGRO_ALIGN_CENTER, "Continuar");
+
+            // Botón Editar
+            bool hoverEdit = puntoEnRect(this->mouseX, this->mouseY, mx1 + 295.0f, my1 + 158.0f, mx1 + 485.0f, my1 + 205.0f);
+            dibujarTarjetaRedondeada(mx1 + 295.0f, my1 + 158.0f, mx1 + 485.0f, my1 + 205.0f,
+                hoverEdit ? al_color_html(TEMA.tarjetaHover) : al_color_html(TEMA.tarjetaFondo),
+                al_color_html(TEMA.bordeSutil), 8.0f, 1.0f);
+            al_draw_text(this->rec.textoBold, al_color_html(TEMA.textoBlanco),
+                mx1 + 390.0f, my1 + 172.0f, ALLEGRO_ALIGN_CENTER, "Editar");
+        }
     }
 
-    // Maneja los clics en Pausar, Detener, el cuadro de confirmacion y los botones de velocidad
+    // Maneja los clics en Pausar, Detener, +Información, el cuadro de confirmación y velocidad
     void manejarClicSimulacion() {
         if (this->simulador == nullptr) return;
 
-        // Si el aviso de confirmacion esta abierto bloquea todo lo demas hasta elegir Si o No
+        // Si el aviso de confirmación está abierto bloquea todo lo demás hasta elegir Sí o No
         if (this->modalDetener) {
             float mw = 460.0f, mh = 210.0f;
             float mx1 = (ANCHO_VENTANA - mw) * 0.5f;
             float my1 = (ALTO_VENTANA - mh) * 0.5f;
 
             if (puntoEnRect(this->mouseX, this->mouseY, mx1 + 45.0f, my1 + 135.0f, mx1 + 210.0f, my1 + 182.0f)) {
-                detenerYVolverInicio();
+                finalizarSimulacion();
             }
             else if (puntoEnRect(this->mouseX, this->mouseY, mx1 + 250.0f, my1 + 135.0f, mx1 + 415.0f, my1 + 182.0f)) {
                 this->modalDetener = false;
@@ -1132,21 +1432,29 @@ private:
             return;
         }
 
-        // Boton X superior derecho
+        // Botón +Información junto al encabezado de Memoria
+        if (puntoEnRect(this->mouseX, this->mouseY, 415.0f, 62.0f, 575.0f, 96.0f)) {
+            this->pausado = true;
+            this->scrollInfoMemoria = 0.0f;
+            this->pantalla = PantallaActual::INFO_MEMORIA;
+            return;
+        }
+
+        // Botón X superior derecho
         if (puntoEnRect(this->mouseX, this->mouseY, ANCHO_VENTANA - 55.0f, 6.0f, ANCHO_VENTANA - 10.0f, 44.0f)) {
             this->pausado = true;
             this->modalDetener = true;
             return;
         }
 
-        // Boton Pausar o Continuar
+        // Botón Pausar o Continuar
         float bxPausa1 = 766.0f, byPausa1 = 415.0f, bxPausa2 = 1002.0f, byPausa2 = 486.0f;
         if (puntoEnRect(this->mouseX, this->mouseY, bxPausa1, byPausa1, bxPausa2, byPausa2)) {
             this->pausado = !this->pausado;
             return;
         }
 
-        // Boton Detener
+        // Botón Detener
         float bxDet1 = 1018.0f, byDet1 = 415.0f, bxDet2 = 1254.0f, byDet2 = 486.0f;
         if (puntoEnRect(this->mouseX, this->mouseY, bxDet1, byDet1, bxDet2, byDet2)) {
             this->pausado = true;
@@ -1154,7 +1462,7 @@ private:
             return;
         }
 
-        // Botones menos y mas para ajustar la velocidad de los ciclos
+        // Botones menos y más para ajustar la velocidad de los ciclos
         if (puntoEnRect(this->mouseX, this->mouseY, 695.0f, 556.0f, 718.0f, 578.0f)) {
             if (this->intervaloCicloMs < 2500) this->intervaloCicloMs += 150;
         }
@@ -1163,7 +1471,7 @@ private:
         }
     }
 
-    // Avanza el reloj y ejecuta ciclos de simulacion cuando no esta en pausa
+    // Avanza el reloj y ejecuta ciclos de simulación cuando no está en pausa
     void actualizarSimulacion(float dt) {
         if (this->simulador == nullptr) return;
 
@@ -1179,7 +1487,7 @@ private:
                 vector<EventoPop> pops;
                 this->simulador->ciclo(pops);
 
-                // Dispara particulas en la posicion exacta del proceso que termino
+                // Dispara partículas en la posición exacta del proceso que terminó
                 float memX1 = 262.0f;
                 float memAncho = 992.0f;
                 float memYCentro = 225.0f;
@@ -1194,7 +1502,7 @@ private:
         }
     }
 
-    // Dibuja toda la interfaz principal de simulacion con Round Robin, Memoria y Estadisticas
+    // Dibuja toda la interfaz principal de simulación con Round Robin, Memoria y Estadísticas
     void dibujarPantallaSimulacion() {
         dibujarFondoGradiente();
         if (this->simulador == nullptr) return;
@@ -1214,9 +1522,9 @@ private:
 
         al_draw_text(this->rec.subtitulo, al_color_html(TEMA.textoBlanco), 18.0f, 66.0f, 0, "Round Robin");
 
-        // Proceso actualmente en ejecucion
+        // Proceso actualmente en ejecución
         al_draw_text(this->rec.textoPequeno, al_color_html(TEMA.textoNormal),
-            18.0f, 105.0f, 0, "En ejecucion:");
+            18.0f, 105.0f, 0, "En ejecución:");
         dibujarTarjetaRedondeada(18.0f, 128.0f, 218.0f, 166.0f,
             al_color_html(TEMA.tarjetaFondo),
             al_color_html(TEMA.bordeSutil), 10.0f, 1.0f);
@@ -1260,9 +1568,9 @@ private:
 
         al_draw_line(18.0f, 265.0f, 218.0f, 265.0f, al_color_html(TEMA.bordeSutil), 1.2f);
 
-        // Lista visual de los siguientes 5 procesos en la cola de ejecucion
+        // Lista visual de los siguientes 5 procesos en la cola de ejecución
         const vector<int>& colaIds = this->simulador->getColaRR().getCola();
-        string tituloCola = "Cola de ejecucion (" + to_string(colaIds.size()) + "):";
+        string tituloCola = "Cola de ejecución (" + to_string(colaIds.size()) + "):";
         al_draw_text(this->rec.textoBold, al_color_html(TEMA.textoBlanco), 18.0f, 282.0f, 0, tituloCola.c_str());
 
         float slotY = 312.0f;
@@ -1295,7 +1603,7 @@ private:
             }
         }
 
-        // Area superior derecha: Mapa grafico de la memoria
+        // Área superior derecha: Mapa gráfico de la memoria
         const Memoria& mem = this->simulador->getMemoria();
         int totalMemKB = mem.getTotal();
         int ocupadaKB = mem.memoriaOcupada();
@@ -1303,6 +1611,16 @@ private:
         float pctUso = (totalMemKB > 0) ? (static_cast<float>(ocupadaKB) * 100.0f / static_cast<float>(totalMemKB)) : 0.0f;
 
         al_draw_text(this->rec.tituloMedio, al_color_html(TEMA.textoBlanco), 262.0f, 64.0f, 0, "Memoria");
+
+        // Botón +Información al lado del título Memoria
+        bool hoverMasInfo = puntoEnRect(this->mouseX, this->mouseY, 415.0f, 62.0f, 575.0f, 96.0f);
+        dibujarTarjetaRedondeada(415.0f, 62.0f, 575.0f, 96.0f,
+            hoverMasInfo ? al_color_html(TEMA.acentoPrincipal) : al_color_html(TEMA.tarjetaFondo),
+            hoverMasInfo ? al_color_html(TEMA.textoBlanco) : al_color_html(TEMA.bordeActivo),
+            8.0f, 1.4f);
+        al_draw_text(this->rec.textoBold, al_color_html(TEMA.textoBlanco),
+            495.0f, 69.0f, ALLEGRO_ALIGN_CENTER, "+Información");
+
         string strCapacidad = to_string(totalMemKB / 1024) + "MB (" + to_string(totalMemKB) + " KB)";
         al_draw_text(this->rec.tituloMedio, al_color_html(TEMA.textoBlanco),
             1254.0f, 64.0f, ALLEGRO_ALIGN_RIGHT, strCapacidad.c_str());
@@ -1312,7 +1630,7 @@ private:
         al_draw_filled_rectangle(memX1, memY1, memX2, memY2, al_color_html(TEMA.panelLateral));
         al_draw_rectangle(memX1, memY1, memX2, memY2, al_color_html(TEMA.textoAtenuado), 1.5f);
 
-        // Dibuja cada bloque proporcional a su tamano y prepara el tooltip si el cursor esta encima
+        // Dibuja cada bloque proporcional a su tamaño y prepara el tooltip si el cursor está encima
         TooltipActivo tipProceso;
         const vector<Bloque>& bloques = mem.getBloques();
 
@@ -1324,7 +1642,7 @@ private:
                 dibujarBloqueMemoriaConOnda(this->rec, bx1 + 2.0f, memY1 + 3.0f, bx2 - 2.0f, memY2 - 3.0f,
                     blk, this->tiempoGlobal);
 
-                // Si el raton pasa sobre el proceso muestra su ficha con id, tamaño y quantums
+                // Si el ratón pasa sobre el proceso muestra su ficha con id, tamaño y quantums
                 if (!this->modalDetener && puntoEnRect(this->mouseX, this->mouseY, bx1, memY1, bx2, memY2)) {
                     al_draw_rectangle(bx1 + 1.5f, memY1 + 1.5f, bx2 - 1.5f, memY2 - 1.5f,
                         al_color_html(TEMA.textoBlanco), 2.5f);
@@ -1335,7 +1653,7 @@ private:
                     tipProceso.y = this->mouseY;
                     tipProceso.titulo = "Proceso P" + to_string(blk.prcs.id);
                     tipProceso.lineas = {
-                        "Tamano: " + to_string(blk.prcs.tam) + " KB (Bloque: " + to_string(blk.tam) + " KB)",
+                        "Tamaño: " + to_string(blk.prcs.tam) + " KB (Bloque: " + to_string(blk.tam) + " KB)",
                         "Quantums restantes: " + to_string(blk.prcs.cuanto) + " de " + to_string(blk.prcs.cuantoInicial),
                         "Avance: " + to_string(qEjecutado) + "/" + to_string(blk.prcs.cuantoInicial) +
                         " (" + to_string(static_cast<int>(blk.prcs.obtenerProgreso() * 100.0f)) + "%)"
@@ -1353,27 +1671,8 @@ private:
             }
         }
 
-        // Dibuja las particulas de los procesos que acaban de terminar
+        // Dibuja las partículas de los procesos que acaban de terminar
         this->particulas.dibujar();
-
-
-		/* Esta funcion no jalabajajajajaja,  pero la dejo comentada para que vean como se podria hacer un aviso flotante por si Ray lo quiere pober
-        // Aviso flotante dentro de memoria cuando un proceso no cabe y queda en espera
-        if (this->simulador->estaPendienteEnEspera()) {
-            const Proceso& pend = this->simulador->getPendiente();
-            string msgEspera = "Proceso P" + to_string(pend.id) + " (" + to_string(pend.tam) +
-                " KB): NO cupo en la memoria, espera.";
-
-            float warnW = al_get_text_width(this->rec.textoPequeno, msgEspera.c_str()) + 28.0f;
-            float wx1 = memX2 - warnW - 10.0f;
-            float wy1 = memY1 + 10.0f;
-            float wx2 = memX2 - 10.0f;
-            float wy2 = wy1 + 30.0f;
-
-            dibujarTarjetaRedondeada(wx1, wy1, wx2, wy2,
-                al_map_rgba(30, 15, 18, 230),
-                al_color_html(TEMA.peligroRojo), 6.0f, 1.5f);
-        }*/
 
         // Barra horizontal de porcentaje de memoria ocupada
         al_draw_text(this->rec.textoBold, al_color_html(TEMA.textoBlanco), 262.0f, 358.0f, 0, "Memoria en uso");
@@ -1389,10 +1688,10 @@ private:
                 al_color_html(TEMA.acentoPrincipal));
         }
 
-        // Fila 1 de controles Tiempo, Ciclo, Pausar y Detener
+        // Fila 1 de controles: Tiempo, Ciclo, Pausar y Detener
         dibujarTarjetaRedondeada(262.0f, 415.0f, 498.0f, 486.0f,
             al_color_html(TEMA.tarjetaFondo), al_color_html(TEMA.bordeSutil), 12.0f, 1.0f);
-        al_draw_text(this->rec.textoBold, al_color_html(TEMA.textoBlanco), 278.0f, 424.0f, 0, "Tiempo de simulacion");
+        al_draw_text(this->rec.textoBold, al_color_html(TEMA.textoBlanco), 278.0f, 424.0f, 0, "Tiempo de simulación");
         int mins = static_cast<int>(this->tiempoSimulacionSeg) / 60;
         double segs = fmod(this->tiempoSimulacionSeg, 60.0);
         char bufTiempo[32];
@@ -1428,7 +1727,7 @@ private:
         al_draw_filled_rounded_rectangle(1042.0f, 431.0f, 1082.0f, 470.0f, 5.0f, 5.0f, al_color_html(TEMA.peligroRojo));
         al_draw_text(this->rec.textoBold, al_color_html(TEMA.textoBlanco), 1100.0f, 441.0f, 0, "Detener");
 
-        // Tarjeta de estadisticas de Memoria y botones de velocidad
+        // Tarjeta de estadísticas de Memoria y botones de velocidad
         dibujarTarjetaRedondeada(262.0f, 502.0f, 750.0f, 594.0f,
             al_color_html(TEMA.tarjetaFondo), al_color_html(TEMA.bordeSutil), 12.0f, 1.0f);
         al_draw_text(this->rec.textoBold, al_color_html(TEMA.textoBlanco), 278.0f, 512.0f, 0, "Memoria");
@@ -1448,7 +1747,7 @@ private:
         dibujarTarjetaRedondeada(722.0f, 556.0f, 745.0f, 578.0f, al_color_html(TEMA.panelLateral), al_color_html(TEMA.bordeSutil), 4.0f, 1.0f);
         al_draw_text(this->rec.textoBold, al_color_html(TEMA.textoBlanco), 733.5f, 557.0f, ALLEGRO_ALIGN_CENTER, "+");
 
-        // Tarjeta de estadisticas de Procesos
+        // Tarjeta de estadísticas de Procesos
         dibujarTarjetaRedondeada(766.0f, 502.0f, 1254.0f, 594.0f,
             al_color_html(TEMA.tarjetaFondo), al_color_html(TEMA.bordeSutil), 12.0f, 1.0f);
         al_draw_text(this->rec.textoBold, al_color_html(TEMA.textoBlanco), 782.0f, 512.0f, 0, "Procesos");
@@ -1463,7 +1762,7 @@ private:
         al_draw_text(this->rec.textoBold, al_color_html(TEMA.acentoPrincipal), 948.0f, 560.0f, 0, strEnM.c_str());
         al_draw_text(this->rec.textoBold, al_color_html(TEMA.exitoVerde), 1115.0f, 560.0f, 0, strTerm.c_str());
 
-        // Tarjeta de estadisticas de Huecos libres
+        // Tarjeta de estadísticas de Huecos libres
         int numHuecos = 0, huecoPeq = 0, huecoGde = 0;
         mem.obtenerEstadisticasHuecos(numHuecos, huecoPeq, huecoGde);
 
@@ -1471,7 +1770,7 @@ private:
             al_color_html(TEMA.tarjetaFondo), al_color_html(TEMA.bordeSutil), 12.0f, 1.0f);
         al_draw_text(this->rec.textoBold, al_color_html(TEMA.textoBlanco), 278.0f, 618.0f, 0, "Huecos");
         al_draw_text(this->rec.textoPequeno, al_color_html(TEMA.textoAtenuado), 278.0f, 642.0f, 0, "Disponibles");
-        al_draw_text(this->rec.textoPequeno, al_color_html(TEMA.textoAtenuado), 445.0f, 642.0f, 0, "+Pequeno");
+        al_draw_text(this->rec.textoPequeno, al_color_html(TEMA.textoAtenuado), 445.0f, 642.0f, 0, "+Pequeño");
         al_draw_text(this->rec.textoPequeno, al_color_html(TEMA.textoAtenuado), 610.0f, 642.0f, 0, "+Grande");
 
         string strHDisp = to_string(numHuecos);
@@ -1481,7 +1780,7 @@ private:
         al_draw_text(this->rec.textoBold, al_color_html(TEMA.textoBlanco), 445.0f, 666.0f, 0, strHPeq.c_str());
         al_draw_text(this->rec.textoBold, al_color_html(TEMA.textoBlanco), 610.0f, 666.0f, 0, strHGde.c_str());
 
-        // Tarjeta del proceso que esta esperando entrar a memoria
+        // Tarjeta del proceso que está esperando entrar a memoria
         const Proceso& pend = this->simulador->getPendiente();
         bool enEspera = this->simulador->estaPendienteEnEspera();
 
@@ -1496,7 +1795,7 @@ private:
             enEspera ? "Proceso en Espera (NO cupo en memoria)" : "Proceso en Espera (Siguiente)");
 
         al_draw_text(this->rec.textoPequeno, al_color_html(TEMA.textoAtenuado), 782.0f, 642.0f, 0, "Identificador");
-        al_draw_text(this->rec.textoPequeno, al_color_html(TEMA.textoAtenuado), 948.0f, 642.0f, 0, "Tamano req.");
+        al_draw_text(this->rec.textoPequeno, al_color_html(TEMA.textoAtenuado), 948.0f, 642.0f, 0, "Tamaño req.");
         al_draw_text(this->rec.textoPequeno, al_color_html(TEMA.textoAtenuado), 1115.0f, 642.0f, 0, "Quantum req.");
 
         string strPendId = "P" + to_string(pend.id);
@@ -1509,7 +1808,7 @@ private:
         // Dibuja el tooltip del proceso en memoria por encima de las tarjetas
         dibujarTooltipFlotante(this->rec, tipProceso);
 
-        // Ventana de confirmacion cuando se pulsa Detener o la X
+        // Ventana de confirmación cuando se pulsa Detener o la X
         if (this->modalDetener) {
             al_draw_filled_rectangle(0.0f, 0.0f, ANCHO_VENTANA, ALTO_VENTANA, al_map_rgba(0, 0, 0, 175));
 
@@ -1524,17 +1823,17 @@ private:
                 al_color_html(TEMA.peligroRojo), 14.0f, 2.0f);
 
             al_draw_text(this->rec.tituloMedio, al_color_html(TEMA.textoBlanco),
-                (mx1 + mx2) * 0.5f, my1 + 26.0f, ALLEGRO_ALIGN_CENTER, "Detener simulacion");
+                (mx1 + mx2) * 0.5f, my1 + 26.0f, ALLEGRO_ALIGN_CENTER, "Detener simulación");
             al_draw_text(this->rec.textoRegular, al_color_html(TEMA.textoNormal),
                 (mx1 + mx2) * 0.5f, my1 + 74.0f, ALLEGRO_ALIGN_CENTER,
-                "Realmente quieres terminar el proceso?");
+                "¿Realmente quieres terminar el proceso?");
 
             bool hoverSi = puntoEnRect(this->mouseX, this->mouseY, mx1 + 45.0f, my1 + 135.0f, mx1 + 210.0f, my1 + 182.0f);
             dibujarTarjetaRedondeada(mx1 + 45.0f, my1 + 135.0f, mx1 + 210.0f, my1 + 182.0f,
                 hoverSi ? al_color_html(TEMA.peligroHover) : al_color_html(TEMA.peligroRojo),
                 al_color_html(TEMA.textoBlanco), 8.0f, 1.0f);
             al_draw_text(this->rec.textoBold, al_color_html(TEMA.textoBlanco),
-                mx1 + 127.5f, my1 + 149.0f, ALLEGRO_ALIGN_CENTER, "Si, terminar");
+                mx1 + 127.5f, my1 + 149.0f, ALLEGRO_ALIGN_CENTER, "Sí, terminar");
 
             bool hoverNo = puntoEnRect(this->mouseX, this->mouseY, mx1 + 250.0f, my1 + 135.0f, mx1 + 415.0f, my1 + 182.0f);
             dibujarTarjetaRedondeada(mx1 + 250.0f, my1 + 135.0f, mx1 + 415.0f, my1 + 182.0f,
@@ -1545,8 +1844,245 @@ private:
         }
     }
 
+    // Maneja el botón Cerrar de la pantalla +Información para regresar a la simulación
+    void manejarClicInfoMemoria() {
+        float bx1 = ANCHO_VENTANA - 245.0f;
+        float by1 = ALTO_VENTANA - 82.0f;
+        float bx2 = ANCHO_VENTANA - 38.0f;
+        float by2 = ALTO_VENTANA - 24.0f;
+
+        if (puntoEnRect(this->mouseX, this->mouseY, bx1, by1, bx2, by2) ||
+            puntoEnRect(this->mouseX, this->mouseY, ANCHO_VENTANA - 55.0f, 8.0f, ANCHO_VENTANA - 10.0f, 48.0f)) {
+            this->pantalla = PantallaActual::SIMULACION;
+        }
+    }
+
+    // Dibuja la pantalla de lista enlazada textual de memoria con formato [Id, Tamaño, Quantums]
+    void dibujarPantallaInfoMemoria() {
+        dibujarFondoGradiente();
+        if (this->simulador == nullptr) return;
+
+        // Barra superior
+        al_draw_text(this->rec.tituloMedio, al_color_html(TEMA.textoBlanco),
+            38.0f, 12.0f, 0, "Detalle de Memoria (Vista Textual)");
+
+        bool hoverX = puntoEnRect(this->mouseX, this->mouseY, ANCHO_VENTANA - 55.0f, 8.0f, ANCHO_VENTANA - 10.0f, 48.0f);
+        al_draw_text(this->rec.tituloMedio,
+            hoverX ? al_color_html(TEMA.peligroRojo) : al_color_html(TEMA.textoAtenuado),
+            ANCHO_VENTANA - 32.0f, 12.0f, ALLEGRO_ALIGN_CENTER, "X");
+        al_draw_line(0.0f, 54.0f, ANCHO_VENTANA, 54.0f, al_color_html(TEMA.bordeSutil), 1.5f);
+
+        // Encabezado con el formato de lectura y estado pausado
+        dibujarTarjetaRedondeada(42.0f, 72.0f, ANCHO_VENTANA - 42.0f, 134.0f,
+            al_color_html(TEMA.tarjetaFondo), al_color_html(TEMA.bordeActivo), 10.0f, 1.2f);
+
+        al_draw_text(this->rec.textoBold, al_color_html(TEMA.acentoPrincipal),
+            64.0f, 84.0f, 0, "Formato:  [Id, Tamaño, Quantums ejecutados/totales]  ->  [Hueco, Tamaño]");
+        al_draw_text(this->rec.textoPequeno, al_color_html(TEMA.textoNormal),
+            64.0f, 108.0f, 0, "Simulación en pausa mientras inspeccionas. Usa la rueda del ratón si hay muchos bloques.");
+
+        // Contenedor principal donde se acomodan los nodos de memoria en secuencia
+        float areaX1 = 42.0f, areaY1 = 150.0f, areaX2 = ANCHO_VENTANA - 42.0f, areaY2 = ALTO_VENTANA - 102.0f;
+        dibujarTarjetaRedondeada(areaX1, areaY1, areaX2, areaY2,
+            al_color_html(TEMA.panelLateral), al_color_html(TEMA.bordeSutil), 12.0f, 1.5f);
+
+        // Recorta el dibujo al interior del contenedor para soportar desplazamiento limpio
+        al_set_clipping_rectangle(
+            static_cast<int>(areaX1 + 4), static_cast<int>(areaY1 + 4),
+            static_cast<int>(areaX2 - areaX1 - 8), static_cast<int>(areaY2 - areaY1 - 8)
+        );
+
+        const vector<Bloque>& bloques = this->simulador->getMemoria().getBloques();
+        float curX = areaX1 + 22.0f;
+        float curY = areaY1 + 22.0f - this->scrollInfoMemoria;
+        float altoNodo = 42.0f;
+        float saltoFila = 56.0f;
+
+        for (size_t i = 0; i < bloques.size(); i++) {
+            const Bloque& blk = bloques[i];
+            string textoNodo;
+            ALLEGRO_COLOR colBorde;
+            ALLEGRO_COLOR colTexto;
+
+            if (blk.libre) {
+                textoNodo = "[Hueco, " + to_string(blk.tam) + "kb]";
+                colBorde = al_color_html(TEMA.bordeSutil);
+                colTexto = al_color_html(TEMA.textoAtenuado);
+            }
+            else {
+                int qEjec = blk.prcs.cuantoInicial - blk.prcs.cuanto;
+                textoNodo = "[P" + to_string(blk.prcs.id) + ", " +
+                    to_string(blk.tam) + "kb, " +
+                    to_string(qEjec) + "/" + to_string(blk.prcs.cuantoInicial) + "]";
+                colBorde = blk.prcs.obtenerColor();
+                colTexto = al_color_html(TEMA.textoBlanco);
+            }
+
+            float anchoNodo = al_get_text_width(this->rec.textoBold, textoNodo.c_str()) + 28.0f;
+            float anchoFlecha = (i + 1 < bloques.size()) ? 34.0f : 0.0f;
+
+            // Salto de línea automático si el nodo ya no cabe en la fila actual
+            if (curX + anchoNodo + anchoFlecha > areaX2 - 20.0f && curX > areaX1 + 24.0f) {
+                curX = areaX1 + 22.0f;
+                curY += saltoFila;
+            }
+
+            dibujarTarjetaRedondeada(curX, curY, curX + anchoNodo, curY + altoNodo,
+                al_color_html(TEMA.tarjetaFondo), colBorde, 8.0f, 1.8f);
+
+            if (!blk.libre) {
+                al_draw_filled_rounded_rectangle(curX, curY, curX + 7.0f, curY + altoNodo, 3.0f, 3.0f, colBorde);
+            }
+
+            al_draw_text(this->rec.textoBold, colTexto,
+                curX + anchoNodo * 0.5f + 2.0f, curY + 12.0f, ALLEGRO_ALIGN_CENTER, textoNodo.c_str());
+
+            curX += anchoNodo;
+
+            // Dibuja la flecha -> hacia el siguiente bloque
+            if (i + 1 < bloques.size()) {
+                al_draw_text(this->rec.textoBold, al_color_html(TEMA.acentoPrincipal),
+                    curX + 17.0f, curY + 12.0f, ALLEGRO_ALIGN_CENTER, "->");
+                curX += anchoFlecha;
+            }
+        }
+
+        al_reset_clipping_rectangle();
+
+        // Botón Cerrar en la esquina inferior derecha
+        float bx1 = ANCHO_VENTANA - 245.0f;
+        float by1 = ALTO_VENTANA - 82.0f;
+        float bx2 = ANCHO_VENTANA - 38.0f;
+        float by2 = ALTO_VENTANA - 24.0f;
+        bool hoverCerrar = puntoEnRect(this->mouseX, this->mouseY, bx1, by1, bx2, by2);
+
+        dibujarTarjetaRedondeada(
+            bx1, by1, bx2, by2,
+            hoverCerrar ? al_color_html(TEMA.acentoPrincipal) : al_color_html(TEMA.tarjetaFondo),
+            hoverCerrar ? al_color_html(TEMA.textoBlanco) : al_color_html(TEMA.bordeSutil),
+            12.0f, 1.5f
+        );
+        al_draw_text(this->rec.tituloMedio, al_color_html(TEMA.textoBlanco),
+            (bx1 + bx2) * 0.5f, by1 + 13.0f, ALLEGRO_ALIGN_CENTER, "Cerrar");
+    }
+
+    // Maneja el botón Cerrar de la pantalla de estadísticas finales
+    void manejarClicFinalizado() {
+        float bx1 = ANCHO_VENTANA - 245.0f;
+        float by1 = ALTO_VENTANA - 82.0f;
+        float bx2 = ANCHO_VENTANA - 38.0f;
+        float by2 = ALTO_VENTANA - 24.0f;
+
+        if (puntoEnRect(this->mouseX, this->mouseY, bx1, by1, bx2, by2)) {
+            this->pantalla = PantallaActual::INICIO;
+        }
+    }
+
+    // Dibuja la pantalla final con las 4 estadísticas solicitadas y el botón Cerrar abajo a la derecha
+    void dibujarPantallaFinalizado() {
+        dibujarFondoGradiente();
+
+        float cx = ANCHO_VENTANA * 0.5f;
+
+        // Encabezado
+        al_draw_text(this->rec.tituloMedio, al_color_html(TEMA.textoBlanco),
+            38.0f, 14.0f, 0, "SiMP");
+        al_draw_line(0.0f, 52.0f, ANCHO_VENTANA, 52.0f, al_color_html(TEMA.bordeSutil), 1.5f);
+
+        al_draw_text(this->rec.tituloMedio, al_color_html(TEMA.textoBlanco),
+            cx, 84.0f, ALLEGRO_ALIGN_CENTER, "Simulación Finalizada");
+        al_draw_text(this->rec.textoRegular, al_color_html(TEMA.textoAtenuado),
+            cx, 124.0f, ALLEGRO_ALIGN_CENTER, "Estadísticas finales de ejecución y uso de memoria");
+
+        // Cuadrícula 2x2 para mostrar las 4 estadísticas finales
+        float anchoCard = 440.0f;
+        float altoCard = 160.0f;
+        float gapX = 36.0f;
+        float gapY = 28.0f;
+        float startX = (ANCHO_VENTANA - (anchoCard * 2.0f + gapX)) * 0.5f;
+        float startY = 180.0f;
+
+        // 1. Cantidad de procesos generados
+        float c1x1 = startX, c1y1 = startY;
+        dibujarTarjetaRedondeada(c1x1, c1y1, c1x1 + anchoCard, c1y1 + altoCard,
+            al_color_html(TEMA.tarjetaFondo), al_color_html(TEMA.bordeSutil), 14.0f, 1.5f);
+        al_draw_text(this->rec.textoPequeno, al_color_html(TEMA.textoAtenuado),
+            c1x1 + 26.0f, c1y1 + 24.0f, 0, "CANTIDAD DE PROCESOS GENERADOS");
+        string txtGen = to_string(this->resumenFinal.procesosGenerados);
+        al_draw_text(this->rec.tituloMedio, al_color_html(TEMA.acentoPrincipal),
+            c1x1 + 26.0f, c1y1 + 64.0f, 0, txtGen.c_str());
+        string txtSubGen = "Procesos terminados: " + to_string(this->resumenFinal.procesosTerminados);
+        al_draw_text(this->rec.textoPequeno, al_color_html(TEMA.textoNormal),
+            c1x1 + 26.0f, c1y1 + 116.0f, 0, txtSubGen.c_str());
+
+        // 2. Tiempo de ejecución final
+        float c2x1 = startX + anchoCard + gapX, c2y1 = startY;
+        dibujarTarjetaRedondeada(c2x1, c2y1, c2x1 + anchoCard, c2y1 + altoCard,
+            al_color_html(TEMA.tarjetaFondo), al_color_html(TEMA.bordeSutil), 14.0f, 1.5f);
+        al_draw_text(this->rec.textoPequeno, al_color_html(TEMA.textoAtenuado),
+            c2x1 + 26.0f, c2y1 + 24.0f, 0, "TIEMPO DE EJECUCIÓN FINAL");
+        int mins = static_cast<int>(this->resumenFinal.tiempoEjecucionSeg) / 60;
+        double segs = fmod(this->resumenFinal.tiempoEjecucionSeg, 60.0);
+        char bufTiempo[48];
+        snprintf(bufTiempo, sizeof(bufTiempo), "%02d:%05.2f s", mins, segs);
+        al_draw_text(this->rec.tituloMedio, al_color_html(TEMA.textoBlanco),
+            c2x1 + 26.0f, c2y1 + 64.0f, 0, bufTiempo);
+        string txtCiclos = "Ciclos totales ejecutados: #" + to_string(this->resumenFinal.ciclosTotales);
+        al_draw_text(this->rec.textoPequeno, al_color_html(TEMA.textoNormal),
+            c2x1 + 26.0f, c2y1 + 116.0f, 0, txtCiclos.c_str());
+
+        // 3. Tiempo medio de atención a procesos
+        float c3x1 = startX, c3y1 = startY + altoCard + gapY;
+        dibujarTarjetaRedondeada(c3x1, c3y1, c3x1 + anchoCard, c3y1 + altoCard,
+            al_color_html(TEMA.tarjetaFondo), al_color_html(TEMA.bordeSutil), 14.0f, 1.5f);
+        al_draw_text(this->rec.textoPequeno, al_color_html(TEMA.textoAtenuado),
+            c3x1 + 26.0f, c3y1 + 24.0f, 0, "TIEMPO MEDIO DE ATENCIÓN A PROCESOS");
+        char bufMedio[48];
+        if (this->resumenFinal.procesosTerminados > 0) {
+            snprintf(bufMedio, sizeof(bufMedio), "%.2f ciclos", this->resumenFinal.tiempoMedioCiclos);
+        }
+        else {
+            snprintf(bufMedio, sizeof(bufMedio), "0.00 ciclos");
+        }
+        al_draw_text(this->rec.tituloMedio, al_color_html(TEMA.exitoVerde),
+            c3x1 + 26.0f, c3y1 + 64.0f, 0, bufMedio);
+        al_draw_text(this->rec.textoPequeno, al_color_html(TEMA.textoNormal),
+            c3x1 + 26.0f, c3y1 + 116.0f, 0, "Promedio desde ingreso a memoria hasta salida");
+
+        // 4. Porcentaje de ocupación de memoria
+        float c4x1 = startX + anchoCard + gapX, c4y1 = startY + altoCard + gapY;
+        dibujarTarjetaRedondeada(c4x1, c4y1, c4x1 + anchoCard, c4y1 + altoCard,
+            al_color_html(TEMA.tarjetaFondo), al_color_html(TEMA.bordeSutil), 14.0f, 1.5f);
+        al_draw_text(this->rec.textoPequeno, al_color_html(TEMA.textoAtenuado),
+            c4x1 + 26.0f, c4y1 + 24.0f, 0, "PORCENTAJE DE OCUPACIÓN DE MEMORIA");
+        char bufOcup[32];
+        snprintf(bufOcup, sizeof(bufOcup), "%.1f%%", this->resumenFinal.porcentajeOcupacion);
+        al_draw_text(this->rec.tituloMedio, al_color_html(TEMA.acentoPrincipal),
+            c4x1 + 26.0f, c4y1 + 64.0f, 0, bufOcup);
+        string txtMemDetalle = to_string(this->resumenFinal.memoriaOcupadaKB) + " KB ocupados de " +
+            to_string(this->resumenFinal.memoriaTotalKB) + " KB";
+        al_draw_text(this->rec.textoPequeno, al_color_html(TEMA.textoNormal),
+            c4x1 + 26.0f, c4y1 + 116.0f, 0, txtMemDetalle.c_str());
+
+        // Botón Cerrar en la esquina inferior derecha
+        float bx1 = ANCHO_VENTANA - 245.0f;
+        float by1 = ALTO_VENTANA - 82.0f;
+        float bx2 = ANCHO_VENTANA - 38.0f;
+        float by2 = ALTO_VENTANA - 24.0f;
+        bool hoverCerrar = puntoEnRect(this->mouseX, this->mouseY, bx1, by1, bx2, by2);
+
+        dibujarTarjetaRedondeada(
+            bx1, by1, bx2, by2,
+            hoverCerrar ? al_color_html(TEMA.acentoPrincipal) : al_color_html(TEMA.tarjetaFondo),
+            hoverCerrar ? al_color_html(TEMA.textoBlanco) : al_color_html(TEMA.bordeSutil),
+            12.0f, 1.5f
+        );
+        al_draw_text(this->rec.tituloMedio, al_color_html(TEMA.textoBlanco),
+            (bx1 + bx2) * 0.5f, by1 + 13.0f, ALLEGRO_ALIGN_CENTER, "Cerrar");
+    }
+
 public:
-    // Arranca Allegro, sus complementos, la ventana y los eventos de raton y teclado
+    // Arranca Allegro, sus complementos, la ventana y los eventos de ratón y teclado
     bool inicializar() {
         if (!al_init()) return false;
         al_init_primitives_addon();
@@ -1561,7 +2097,7 @@ public:
 
         this->display = al_create_display(ANCHO_VENTANA, ALTO_VENTANA);
         if (!this->display) return false;
-        al_set_window_title(this->display, "SiMP - Simulador de Memoria y Planeacion");
+        al_set_window_title(this->display, "SiMP - Simulador de Memoria y Planeación");
 
         this->colaEv = al_create_event_queue();
         this->timerFPS = al_create_timer(1.0 / FPS);
@@ -1577,7 +2113,7 @@ public:
         return true;
     }
 
-    // Bucle principal de la aplicacion a 60 cuadros por segundo
+    // Bucle principal de la aplicación a 60 cuadros por segundo
     void ejecutar() {
         bool redibujar = true;
         float dt = 1.0f / static_cast<float>(FPS);
@@ -1592,6 +2128,12 @@ public:
             else if (ev.type == ALLEGRO_EVENT_MOUSE_AXES) {
                 this->mouseX = static_cast<float>(ev.mouse.x);
                 this->mouseY = static_cast<float>(ev.mouse.y);
+
+                // Desplazamiento con rueda del ratón en la vista textual de memoria
+                if (this->pantalla == PantallaActual::INFO_MEMORIA && ev.mouse.dz != 0) {
+                    this->scrollInfoMemoria -= static_cast<float>(ev.mouse.dz) * 36.0f;
+                    if (this->scrollInfoMemoria < 0.0f) this->scrollInfoMemoria = 0.0f;
+                }
             }
             else if (ev.type == ALLEGRO_EVENT_MOUSE_BUTTON_DOWN && ev.mouse.button == 1) {
                 if (this->pantalla == PantallaActual::INICIO) {
@@ -1602,6 +2144,17 @@ public:
                 }
                 else if (this->pantalla == PantallaActual::SIMULACION) {
                     manejarClicSimulacion();
+                }
+                else if (this->pantalla == PantallaActual::INFO_MEMORIA) {
+                    manejarClicInfoMemoria();
+                }
+                else if (this->pantalla == PantallaActual::FINALIZADO) {
+                    manejarClicFinalizado();
+                }
+            }
+            else if (ev.type == ALLEGRO_EVENT_KEY_CHAR) {
+                if (this->pantalla == PantallaActual::CONFIGURACION) {
+                    manejarTecladoConfiguracion(ev);
                 }
             }
             else if (ev.type == ALLEGRO_EVENT_KEY_DOWN) {
@@ -1618,6 +2171,11 @@ public:
                     }
                     else if (ev.keyboard.keycode == ALLEGRO_KEY_PAD_MINUS || ev.keyboard.keycode == ALLEGRO_KEY_MINUS) {
                         if (this->intervaloCicloMs < 2500) this->intervaloCicloMs += 150;
+                    }
+                }
+                else if (this->pantalla == PantallaActual::INFO_MEMORIA) {
+                    if (ev.keyboard.keycode == ALLEGRO_KEY_ESCAPE) {
+                        this->pantalla = PantallaActual::SIMULACION;
                     }
                 }
             }
@@ -1640,6 +2198,12 @@ public:
                 }
                 else if (this->pantalla == PantallaActual::SIMULACION) {
                     dibujarPantallaSimulacion();
+                }
+                else if (this->pantalla == PantallaActual::INFO_MEMORIA) {
+                    dibujarPantallaInfoMemoria();
+                }
+                else if (this->pantalla == PantallaActual::FINALIZADO) {
+                    dibujarPantallaFinalizado();
                 }
 
                 al_flip_display();
