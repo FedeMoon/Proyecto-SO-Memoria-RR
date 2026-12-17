@@ -1,7 +1,0 @@
-<Solution>
-  <Configurations>
-    <Platform Name="x64" />
-    <Platform Name="x86" />
-  </Configurations>
-  <Project Path="SiMP.vcxproj" Id="00e53a24-e8d1-4bcc-9bdd-6148ba7186d1" />
-</Solution>
